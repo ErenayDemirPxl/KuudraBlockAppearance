@@ -1,6 +1,6 @@
 # Kuudra Block Appearance v0.5.1
 
-Client-side Fabric mod for Minecraft 26.1.2.
+Client-side Fabric mod for Minecraft 26.2.
 
 ## Changes in 0.5.1
 - Added **Mossy Preset**:
@@ -39,4 +39,11 @@ The mod jar is created in `build/libs/`.
 ## v0.5.1
 - UI overhaul to the Kuudra Mod Editor spec.
 - Added built-in Bloody Kuudra preset.
-- Fabric only, Java 25, Minecraft 26.1.2.
+- Fabric only, Java 25, Minecraft 26.2.
+
+## Minecraft 26.2 migration (work in progress)
+- Updated Fabric API and Minecraft dependency versions for 26.2.
+- Migrated Minecraft screen opening/closing calls to `Minecraft.gui`.
+- Restored the Fabric Loom `build.gradle` file in the repository.
+- The current `mod_version` remains unchanged; do not treat this branch as a released update until a Java 25/Gradle build and in-game GUI, model-replacement, and Kuudra detection checks pass.
+- Build with JDK 25 and Gradle 9.5.1 or a compatible Gradle 9.x wrapper.
