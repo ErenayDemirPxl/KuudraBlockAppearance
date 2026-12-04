@@ -39,7 +39,7 @@ public final class KuudraAppearanceClient implements ClientModInitializer {
                 openMenuRequested = false;
                 client.gui.setScreen(new BlockAppearanceScreen(client.gui.screen()));
             }
-            while (openMenuKey.consumeClick()) client.setScreen(new BlockAppearanceScreen(client.screen));
+            while (openMenuKey.consumeClick()) client.gui.setScreen(new BlockAppearanceScreen(client.gui.screen()));
         });
     }
 
