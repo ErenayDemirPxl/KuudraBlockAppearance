@@ -37,7 +37,7 @@ public final class KuudraAppearanceClient implements ClientModInitializer {
             KuudraDetector.tick(client);
             if (openMenuRequested) {
                 openMenuRequested = false;
-                client.setScreen(new BlockAppearanceScreen(client.screen));
+                client.gui.setScreen(new BlockAppearanceScreen(client.gui.screen()));
             }
             while (openMenuKey.consumeClick()) client.setScreen(new BlockAppearanceScreen(client.screen));
         });
