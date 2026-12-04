@@ -340,7 +340,7 @@ public final class BlockAppearanceScreen extends Screen {
     }
 
     private void refreshWorld() {
-        if (minecraft.levelRenderer != null) minecraft.levelRenderer.allChanged();
+        if (minecraft.levelExtractor != null) minecraft.levelExtractor.allChanged();
     }
 
     private ItemStack blockIcon(String id) {
