@@ -1,4 +1,4 @@
-# Kuudra Block Appearance v0.5.1
+# Kuudra Block Appearance — 26.2
 
 Client-side Fabric mod for Minecraft 26.2.
 
@@ -45,5 +45,5 @@ The mod jar is created in `build/libs/`.
 - Updated Fabric API and Minecraft dependency versions for 26.2.
 - Migrated Minecraft screen opening/closing calls to `Minecraft.gui`.
 - Restored the Fabric Loom `build.gradle` file in the repository.
-- The current `mod_version` remains unchanged; do not treat this branch as a released update until a Java 25/Gradle build and in-game GUI, model-replacement, and Kuudra detection checks pass.
+- The displayed mod version is `26.2`. Do not treat this branch as a tested release until a Java 25/Gradle build and in-game GUI, model-replacement, and Kuudra detection checks pass.
 - Build with JDK 25 and Gradle 9.5.1 or a compatible Gradle 9.x wrapper.
