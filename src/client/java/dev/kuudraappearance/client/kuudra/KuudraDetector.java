@@ -38,8 +38,8 @@ public final class KuudraDetector {
         inKuudra = detection.detected;
         detectionSource = detection.source;
 
-        if (changed && minecraft.levelRenderer != null) {
-            minecraft.levelRenderer.allChanged();
+        if (changed && minecraft.levelExtractor != null) {
+            minecraft.levelExtractor.allChanged();
         }
     }
 
