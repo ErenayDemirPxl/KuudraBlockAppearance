@@ -1,6 +1,7 @@
 package dev.kuudraappearance.client.config;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,7 +11,14 @@ public final class PresetManager {
 
     private PresetManager() {}
 
+    // Build the immutable built-in presets only once, not every rendered frame.
+    private static final List<Preset> BUILT_INS = createBuiltIns();
+
     public static List<Preset> builtIns() {
+        return BUILT_INS;
+    }
+
+    private static List<Preset> createBuiltIns() {
         List<Preset> out = new ArrayList<>();
         out.add(new Preset("Vanilla / Clear", "Removes all KBA replacements.", Map.of()));
 
@@ -24,7 +32,7 @@ public final class PresetManager {
         mossy.put("minecraft:stone", new BlockAppearanceConfig.Rule("minecraft:deepslate"));
         mossy.put("minecraft:cobblestone_stairs", new BlockAppearanceConfig.Rule("minecraft:cobbled_deepslate_stairs"));
         mossy.put("minecraft:cobblestone_slab", new BlockAppearanceConfig.Rule("minecraft:cobbled_deepslate_slab"));
-        out.add(new Preset("Mossy Preset", "Mossy Kuudra setup. Load it, then edit any mapping you want.", mossy));
+        out.add(new Preset("Mossy Preset", "Mossy Kuudra setup. Load it, then edit any mapping you want.", Collections.unmodifiableMap(mossy)));
 
         Map<String, BlockAppearanceConfig.Rule> bloody = new LinkedHashMap<>();
         bloody.put("minecraft:andesite", new BlockAppearanceConfig.Rule("minecraft:red_nether_bricks"));
@@ -37,7 +45,7 @@ public final class PresetManager {
         bloody.put("minecraft:gray_wool", new BlockAppearanceConfig.Rule("minecraft:red_wool"));
         bloody.put("minecraft:nether_bricks", new BlockAppearanceConfig.Rule("minecraft:red_nether_bricks"));
         bloody.put("minecraft:stone", new BlockAppearanceConfig.Rule("minecraft:netherrack"));
-        out.add(new Preset("Bloody Kuudra", "Red-themed Kuudra setup. Load it, then edit any mapping you want.", bloody));
-        return out;
+        out.add(new Preset("Bloody Kuudra", "Red-themed Kuudra setup. Load it, then edit any mapping you want.", Collections.unmodifiableMap(bloody)));
+        return List.copyOf(out);
     }
 }

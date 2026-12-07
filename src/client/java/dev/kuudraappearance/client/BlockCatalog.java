@@ -18,14 +18,24 @@ import java.util.List;
 public final class BlockCatalog {
     private BlockCatalog() {}
 
+    // Lazily initialized: querying whether a single block is eligible must not
+    // cause a full registry scan during world rendering.
+    private static final class CatalogCache {
+        private static final List<String> IDS = buildCatalog();
+    }
+
     public static List<String> allSourceBlockIds() {
+        return CatalogCache.IDS;
+    }
+
+    private static List<String> buildCatalog() {
         List<String> result = new ArrayList<>();
         for (Block block : BuiltInRegistries.BLOCK) {
             Identifier id = BuiltInRegistries.BLOCK.getKey(block);
             if (id != null && isEligible(id.toString(), block.defaultBlockState())) result.add(id.toString());
         }
         result.sort(Comparator.naturalOrder());
-        return result;
+        return List.copyOf(result);
     }
 
     public static List<String> allAppearanceIds() {
