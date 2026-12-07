@@ -384,8 +384,8 @@ public final class BlockAppearanceScreen extends Screen {
                 Block block = BuiltInRegistries.BLOCK.getValue(key);
                 if (block != null) resolved = new ItemStack(block.asItem());
             }
-        } catch (IllegalArgumentException ignored) {
-            // An incomplete ID while typing has no icon.
+        } catch (Exception ignored) {
+            // An incomplete or invalid ID while typing has no icon.
         }
         iconCache.put(actual, resolved);
         return resolved;
