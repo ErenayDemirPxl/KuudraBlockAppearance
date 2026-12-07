@@ -75,7 +75,9 @@ def generateKbaUiFont = tasks.register('generateKbaUiFont') {
                 int col = index % columns
                 int row = (int) (index / columns)
                 String letter = glyph.toString()
-                int x = col * cellW + (cellW - metrics.stringWidth(letter)) / 2
+                // Bitmap font advance is inferred from rightmost opaque pixels.
+                // Left-align glyphs, otherwise thin letters gain excessive spacing.
+                int x = col * cellW + 1
                 int y = row * cellH + 25
                 graphics.drawString(letter, x, y)
             }
