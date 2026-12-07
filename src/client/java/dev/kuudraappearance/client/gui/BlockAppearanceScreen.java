@@ -21,6 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -71,8 +72,20 @@ public final class BlockAppearanceScreen extends Screen {
     private double changedScroll;
     private double kuudraScroll;
     private double saveScroll;
+    // The source and appearance selectors use the same immutable vanilla block catalog.
     private final List<String> sourceBlocks = BlockCatalog.allSourceBlockIds();
-    private final List<String> appearanceBlocks = BlockCatalog.allAppearanceIds();
+    private final List<String> appearanceBlocks = sourceBlocks;
+    private List<String> saveNames = List.of();
+    private String previousSearchQuery;
+    private boolean previousSearchAppearance;
+    private List<String> previousFilteredBlocks = List.of();
+    // Bound the icon cache so repeated browsing doesn't grow retained memory without limit.
+    private final java.util.Map<String, ItemStack> iconCache = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(java.util.Map.Entry<String, ItemStack> eldest) {
+            return size() > 512;
+        }
+    };
 
     public BlockAppearanceScreen(Screen parent) {
         super(Component.literal("Kuudra Block Appearance"));
@@ -156,14 +169,27 @@ public final class BlockAppearanceScreen extends Screen {
     }
 
     private List<String> filteredBlocks(String query) {
-        List<String> base = listSetsReplacement ? appearanceBlocks : sourceBlocks;
         String q = query == null ? "" : query.trim().toLowerCase(Locale.ROOT);
-        if (q.isEmpty()) return base;
-        List<String> out = new ArrayList<>();
-        for (String id : base) {
-            if (id.contains(q) || BlockCatalog.displayName(id).toLowerCase(Locale.ROOT).contains(q)) out.add(id);
+        if (q.equals(previousSearchQuery) && listSetsReplacement == previousSearchAppearance) {
+            return previousFilteredBlocks;
         }
-        return out;
+        List<String> base = listSetsReplacement ? appearanceBlocks : sourceBlocks;
+        List<String> result;
+        if (q.isEmpty()) {
+            result = base;
+        } else {
+            List<String> matches = new ArrayList<>();
+            for (String id : base) {
+                if (id.contains(q) || BlockCatalog.displayName(id).toLowerCase(Locale.ROOT).contains(q)) {
+                    matches.add(id);
+                }
+            }
+            result = matches;
+        }
+        previousSearchQuery = q;
+        previousSearchAppearance = listSetsReplacement;
+        previousFilteredBlocks = result;
+        return result;
     }
 
     private void buildChanged() {
@@ -188,7 +214,10 @@ public final class BlockAppearanceScreen extends Screen {
         saveName.setValue(saveNameText);
         saveName.setResponder(v -> saveNameText = v);
         addRenderableWidget(saveName);
-        saveScroll = clampScroll(saveScroll, SaveManager.names().size(), savesListHeight());
+        // Refresh on tab initialization and after save/import/rename/delete actions,
+        // never as part of normal frame rendering.
+        saveNames = SaveManager.names();
+        saveScroll = clampScroll(saveScroll, saveNames.size(), savesListHeight());
     }
 
     private void buildConfig() {
@@ -345,14 +374,21 @@ public final class BlockAppearanceScreen extends Screen {
 
     private ItemStack blockIcon(String id) {
         if (id == null || id.isBlank()) return ItemStack.EMPTY;
+        String actual = BlockAppearanceManager.normalize(id);
+        ItemStack cached = iconCache.get(actual);
+        if (cached != null) return cached;
+        ItemStack resolved = ItemStack.EMPTY;
         try {
-            String actual = BlockAppearanceManager.normalize(id);
             Identifier key = Identifier.parse(actual);
-            if (!BuiltInRegistries.BLOCK.containsKey(key)) return ItemStack.EMPTY;
-            Block block = BuiltInRegistries.BLOCK.getValue(key);
-            if (block == null) return ItemStack.EMPTY;
-            return new ItemStack(block.asItem());
-        } catch (Exception ignored) { return ItemStack.EMPTY; }
+            if (BuiltInRegistries.BLOCK.containsKey(key)) {
+                Block block = BuiltInRegistries.BLOCK.getValue(key);
+                if (block != null) resolved = new ItemStack(block.asItem());
+            }
+        } catch (IllegalArgumentException ignored) {
+            // An incomplete ID while typing has no icon.
+        }
+        iconCache.put(actual, resolved);
+        return resolved;
     }
 
     private double clampScroll(double scroll, int itemCount, int viewportHeight) {
@@ -647,7 +683,7 @@ public final class BlockAppearanceScreen extends Screen {
         renderButton(g, mouseX, mouseY, saveButtonX, bodyTop() + 33, 108, 22, "Save current", SOURCE_ACCENT, SOURCE_ACCENT, DARK_TEXT);
         renderButton(g, mouseX, mouseY, saveButtonX + 116, bodyTop() + 33, 104, 22, "Import JSONs", PANEL, APPEARANCE_ACCENT, TEXT);
 
-        List<String> names = SaveManager.names();
+        List<String> names = saveNames;
         int y = savesListY(), h = savesListHeight();
         saveScroll = clampScroll(saveScroll, names.size(), h);
         if (names.isEmpty()) {
@@ -808,7 +844,7 @@ public final class BlockAppearanceScreen extends Screen {
                 if (inside(mx, my, saveButtonX, bodyTop() + 33, 108, 22)) { saveCurrent(); return true; }
                 if (inside(mx, my, saveButtonX + 116, bodyTop() + 33, 104, 22)) { importSaves(); return true; }
 
-                List<String> names = SaveManager.names();
+                List<String> names = saveNames;
                 int y = savesListY(), h = savesListHeight();
                 if (inside(mx, my, x, y, w, h)) {
                     int index = (int) ((my - y + saveScroll) / ROW_H);
