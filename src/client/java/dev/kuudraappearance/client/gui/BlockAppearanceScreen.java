@@ -611,9 +611,15 @@ public final class BlockAppearanceScreen extends Screen {
         if (value == null || maxWidth <= 0) return "";
         if (font.width(value) <= maxWidth) return value;
         String suffix = "...";
-        int length = value.length();
-        while (length > 0 && font.width(value.substring(0, length) + suffix) > maxWidth) length--;
-        return length == 0 ? "" : value.substring(0, length) + suffix;
+        if (font.width(suffix) > maxWidth) return "";
+        // Binary search avoids linear repeated substring allocations on long labels.
+        int low = 0, high = value.length();
+        while (low < high) {
+            int mid = (low + high + 1) / 2;
+            if (font.width(value.substring(0, mid) + suffix) <= maxWidth) low = mid;
+            else high = mid - 1;
+        }
+        return value.substring(0, low) + suffix;
     }
 
     private void renderEditorList(GuiGraphicsExtractor g, int mouseX, int mouseY) {
