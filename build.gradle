@@ -91,3 +91,9 @@ sourceSets.client.resources.srcDir(generatedKbaAssets)
 tasks.named('processClientResources') {
     dependsOn(generateKbaUiFont)
 }
+
+// The sources archive also walks the generated client resource directory.
+// Gradle 9 validates that it declares the producer task explicitly.
+tasks.named('sourcesJar') {
+    dependsOn(generateKbaUiFont)
+}
