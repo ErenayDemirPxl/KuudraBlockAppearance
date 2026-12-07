@@ -56,8 +56,14 @@ public final class BlockAppearanceScreen extends Screen {
     private static final int TAB_TOP = 88;
     private static final int TAB_STEP = 32;
     private static final int TAB_HEIGHT = 28;
-    private static final CornerCurve CURVE_11 = CornerCurve.create(11);
-    private static final CornerCurve CURVE_12 = CornerCurve.create(12);
+    // Even 18px action buttons are drawn every frame: cache every radius,
+    // not only the larger panel corners.
+    private static final CornerCurve[] CURVES = new CornerCurve[13];
+    static {
+        for (int radius = 2; radius < CURVES.length; radius++) {
+            CURVES[radius] = CornerCurve.create(radius);
+        }
+    }
 
     // Precalculate the circle equation once at class loading, not every frame.
     private record CornerCurve(int[] solid, int[] fringeAlpha) {
@@ -470,7 +476,7 @@ public final class BlockAppearanceScreen extends Screen {
             return;
         }
         g.fill(x, y + r, x + w, y + h - r, color);
-        CornerCurve curve = r == 12 ? CURVE_12 : r == 11 ? CURVE_11 : CornerCurve.create(r);
+        CornerCurve curve = CURVES[r];
         for (int row = 0; row < r; row++) {
             int inset = curve.solid()[row];
             // Solid horizontal interior; two subpixel edge cells with alpha coverage.
