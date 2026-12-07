@@ -16,6 +16,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FontDescription;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -55,8 +56,8 @@ public final class BlockAppearanceScreen extends Screen {
     private static final int TAB_TOP = 88;
     private static final int TAB_STEP = 32;
     private static final int TAB_HEIGHT = 28;
-    private static final CornerCurve CURVE_9 = CornerCurve.create(9);
-    private static final CornerCurve CURVE_10 = CornerCurve.create(10);
+    private static final CornerCurve CURVE_11 = CornerCurve.create(11);
+    private static final CornerCurve CURVE_12 = CornerCurve.create(12);
 
     // Precalculate the circle equation once at class loading, not every frame.
     private record CornerCurve(int[] solid, int[] fringeAlpha) {
@@ -67,7 +68,10 @@ public final class BlockAppearanceScreen extends Screen {
                 double dy = r - row - 0.5;
                 double offset = r - Math.sqrt(r * r - dy * dy);
                 solid[row] = (int) Math.ceil(offset);
-                fringeAlpha[row] = (int) Math.round((solid[row] - offset) * 255);
+                // Tight coverage transition: crisp curved borders without a wide fuzzy fringe.
+                double coverage = solid[row] - offset;
+                double crisp = Math.max(0.0, Math.min(1.0, (coverage - 0.30) / 0.40));
+                fringeAlpha[row] = (int) Math.round(crisp * 255);
             }
             return new CornerCurve(solid, fringeAlpha);
         }
@@ -101,6 +105,23 @@ public final class BlockAppearanceScreen extends Screen {
     private boolean previousSearchAppearance;
     private List<String> previousFilteredBlocks = List.of();
     // Bound the icon cache so repeated browsing doesn't grow retained memory without limit.
+    private static final FontDescription.Resource UI_FONT = new FontDescription.Resource(
+            Identifier.fromNamespaceAndPath("kuudraappearance", "ui"));
+
+    // Cache UI text components so the dedicated font has no per-frame component churn.
+    private final Map<String, Component> uiTextCache = new LinkedHashMap<>() {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Component> eldest) {
+            return size() > 512;
+        }
+    };
+
+    private Component uiText(String value) {
+        String safe = value == null ? "" : value;
+        return uiTextCache.computeIfAbsent(safe,
+                text -> Component.literal(text).withStyle(style -> style.withFont(UI_FONT)));
+    }
+
     private final java.util.Map<String, ItemStack> iconCache = new LinkedHashMap<>() {
         @Override
         protected boolean removeEldestEntry(java.util.Map.Entry<String, ItemStack> eldest) {
@@ -449,7 +470,7 @@ public final class BlockAppearanceScreen extends Screen {
             return;
         }
         g.fill(x, y + r, x + w, y + h - r, color);
-        CornerCurve curve = r == 10 ? CURVE_10 : r == 9 ? CURVE_9 : CornerCurve.create(r);
+        CornerCurve curve = r == 12 ? CURVE_12 : r == 11 ? CURVE_11 : CornerCurve.create(r);
         for (int row = 0; row < r; row++) {
             int inset = curve.solid()[row];
             // Solid horizontal interior; two subpixel edge cells with alpha coverage.
@@ -472,10 +493,10 @@ public final class BlockAppearanceScreen extends Screen {
         return (alpha << 24) | (color & 0x00FFFFFF);
     }
 
-    // Border and fill use concentric anti-aliased curves (10px / 9px radius).
+    // Border and fill use concentric 12px / 11px curves with a narrow antialiasing edge.
     private void roundedFrame(GuiGraphicsExtractor g, int x, int y, int w, int h, int fill, int border) {
-        roundedFill(g, x, y, w, h, 10, border);
-        roundedFill(g, x + 1, y + 1, w - 2, h - 2, 9, fill);
+        roundedFill(g, x, y, w, h, 12, border);
+        roundedFill(g, x + 1, y + 1, w - 2, h - 2, 11, fill);
     }
 
     private void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
@@ -490,7 +511,7 @@ public final class BlockAppearanceScreen extends Screen {
     }
 
     private void centeredShadow(GuiGraphicsExtractor g, String text, int centerX, int y, int color) {
-        g.text(this.font, text, centerX - this.font.width(text) / 2, y, color, false);
+        g.text(this.font, uiText(text), centerX - this.font.width(uiText(text)) / 2, y, color, false);
     }
 
     private void renderButton(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int w, int h, String label, int fill, int border, int textColor) {
@@ -517,9 +538,9 @@ public final class BlockAppearanceScreen extends Screen {
         roundedFill(g, wx + 9, wy + 9, SIDE_WIDTH - 9, wh - 18, PANEL);
         g.fill(wx + SIDE_WIDTH, wy + 18, wx + SIDE_WIDTH + 1, wy + wh - 18, PANEL_BORDER);
         roundedFill(g, wx + 20, wy + 20, 38, 29, 0xFF492329);
-        g.text(this.font, "KBA", wx + 28, wy + 30, TEXT, true);
-        g.text(this.font, "KUUDRA BLOCK", wx + 20, wy + 57, TEXT, false);
-        g.text(this.font, "APPEARANCE", wx + 20, wy + 69, MUTED, false);
+        g.text(this.font, uiText("KBA"), wx + 28, wy + 30, TEXT, true);
+        g.text(this.font, uiText("KUUDRA BLOCK"), wx + 20, wy + 57, TEXT, false);
+        g.text(this.font, uiText("APPEARANCE"), wx + 20, wy + 69, MUTED, false);
 
         for (int i = 0; i < TAB_LABELS.length; i++) {
             int y = wy + TAB_TOP + i * TAB_STEP;
@@ -531,7 +552,7 @@ public final class BlockAppearanceScreen extends Screen {
                 roundedFill(g, x, y, w, TAB_HEIGHT, active ? 0xFF48252B : 0xFF2A2C33);
             }
             if (active) g.fill(x + 2, y + 7, x + 5, y + TAB_HEIGHT - 7, SOURCE_ACCENT);
-            g.text(this.font, TAB_LABELS[i], x + 16, y + 10, active ? TEXT : MUTED, false);
+            g.text(this.font, uiText(TAB_LABELS[i]), x + 16, y + 10, active ? TEXT : MUTED, false);
         }
         // Keep sidebar footer clear to preserve the compact layout.
     }
@@ -552,7 +573,7 @@ public final class BlockAppearanceScreen extends Screen {
         String scope = KuudraDetector.isInKuudra()
                 ? "KUUDRA ACTIVE  |  " + KuudraDetector.detectionSource()
                 : "OUTSIDE KUUDRA  |  Replacements paused";
-        g.text(this.font, scope, outer() + 4, y + 11,
+        g.text(this.font, uiText(scope), outer() + 4, y + 11,
                 KuudraDetector.isInKuudra() ? SUCCESS : MUTED, false);
     }
 
@@ -580,7 +601,7 @@ public final class BlockAppearanceScreen extends Screen {
     private void renderEditorForeground(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int leftX = outer(), leftW = editorLeftWidth();
         int rightX = editorRightX(), rightW = editorRightWidth();
-        g.text(this.font, "BLOCK LIBRARY", leftX + 12, bodyTop() + 13, TEXT, true);
+        g.text(this.font, uiText("BLOCK LIBRARY"), leftX + 12, bodyTop() + 13, TEXT, true);
 
         int toggleY = editorToggleY();
         int toggleX = leftX + 12;
@@ -590,13 +611,13 @@ public final class BlockAppearanceScreen extends Screen {
 
         renderEditorList(g, mouseX, mouseY);
 
-        g.text(this.font, "SOURCE BLOCK", rightX + 12, bodyTop() + 20, SOURCE_ACCENT, true);
-        g.text(this.font, "REPLACEMENT", rightX + 12, bodyTop() + 72, APPEARANCE_ACCENT, true);
+        g.text(this.font, uiText("SOURCE BLOCK"), rightX + 12, bodyTop() + 20, SOURCE_ACCENT, true);
+        g.text(this.font, uiText("REPLACEMENT"), rightX + 12, bodyTop() + 72, APPEARANCE_ACCENT, true);
 
         int previewY = editorPreviewY();
         int previewH = editorPreviewHeight();
         roundedFrame(g, rightX + 12, previewY, rightW - 24, previewH, 0xFF121318, PANEL_BORDER);
-        g.text(this.font, "LIVE PREVIEW", rightX + 22, previewY + 9, MUTED, false);
+        g.text(this.font, uiText("LIVE PREVIEW"), rightX + 22, previewY + 9, MUTED, false);
 
         String from = source == null ? editorSourceText : source.getValue();
         String to = replacement == null ? editorReplacementText : replacement.getValue();
@@ -605,7 +626,7 @@ public final class BlockAppearanceScreen extends Screen {
         int sourceX = rightX + rightW / 2 - 58;
         int targetX = rightX + rightW / 2 + 42;
         if (!fromIcon.isEmpty()) g.item(fromIcon, sourceX, centerY - 8);
-        g.text(this.font, "→", rightX + rightW / 2 - 3, centerY - 4, MUTED, true);
+        g.text(this.font, uiText("→"), rightX + rightW / 2 - 3, centerY - 4, MUTED, true);
         if (!toIcon.isEmpty()) g.item(toIcon, targetX, centerY - 8);
 
         int buttonY = editorButtonY();
@@ -615,7 +636,7 @@ public final class BlockAppearanceScreen extends Screen {
         String resetAllText = System.currentTimeMillis() < resetAllArmedUntil ? "Confirm reset all" : "Reset all";
         renderButton(g, mouseX, mouseY, rightX + 18 + half, buttonY + 26, half, 22, resetAllText, PANEL, DANGER, TEXT);
 
-        if (!status.isBlank()) g.text(this.font, fitText(status, rightW - 24),
+        if (!status.isBlank()) g.text(this.font, uiText(fitText(status, rightW - 24)),
                 rightX + 12, bodyBottom() - 17, MUTED, false);
     }
 
@@ -626,14 +647,14 @@ public final class BlockAppearanceScreen extends Screen {
 
     private String fitText(String value, int maxWidth) {
         if (value == null || maxWidth <= 0) return "";
-        if (font.width(value) <= maxWidth) return value;
+        if (font.width(uiText(value)) <= maxWidth) return value;
         String suffix = "...";
-        if (font.width(suffix) > maxWidth) return "";
+        if (font.width(uiText(suffix)) > maxWidth) return "";
         // Binary search avoids linear repeated substring allocations on long labels.
         int low = 0, high = value.length();
         while (low < high) {
             int mid = (low + high + 1) / 2;
-            if (font.width(value.substring(0, mid) + suffix) <= maxWidth) low = mid;
+            if (font.width(uiText(value.substring(0, mid) + suffix)) <= maxWidth) low = mid;
             else high = mid - 1;
         }
         return value.substring(0, low) + suffix;
@@ -665,7 +686,7 @@ public final class BlockAppearanceScreen extends Screen {
             ItemStack icon = blockIcon(id);
             if (!icon.isEmpty()) g.item(icon, x + 5, yy + 2);
             String name = BlockCatalog.displayName(id);
-            g.text(this.font, fitText(name, w - 40), x + 26, yy + 6, TEXT, false);
+            g.text(this.font, uiText(fitText(name, w - 40)), x + 26, yy + 6, TEXT, false);
         }
         g.disableScissor();
         renderScrollBar(g, x + w - 2, y, h, ids.size(), editorScroll);
@@ -696,13 +717,13 @@ public final class BlockAppearanceScreen extends Screen {
             if (!fromIcon.isEmpty()) g.item(fromIcon, x + 4, yy + 2);
             int removeW = 58, removeX = x + w - removeW - 6;
             int columnWidth = (removeX - x - 40) / 2;
-            g.text(this.font, fitText(from, columnWidth - 24),
+            g.text(this.font, uiText(fitText(from, columnWidth - 24)),
                     x + 26, yy + 6, TEXT, false);
             int arrowX = x + 24 + columnWidth;
-            g.text(this.font, ">", arrowX, yy + 6, MUTED, false);
+            g.text(this.font, uiText(">"), arrowX, yy + 6, MUTED, false);
             int targetX = arrowX + 14;
             if (!toIcon.isEmpty()) g.item(toIcon, targetX, yy + 2);
-            g.text(this.font, fitText(to, removeX - targetX - 30),
+            g.text(this.font, uiText(fitText(to, removeX - targetX - 30)),
                     targetX + 22, yy + 6, TEXT, false);
             renderButton(g, mouseX, mouseY, removeX, yy + 1, removeW, 18, "Remove", PANEL, DANGER, TEXT);
         }
@@ -715,7 +736,7 @@ public final class BlockAppearanceScreen extends Screen {
         int x = outer() + 12, y = genericListY(), w = usableWidth() - 24, h = genericListHeight();
         kuudraScroll = clampScroll(kuudraScroll, blocks.size(), h);
         if (blocks.isEmpty()) {
-            g.text(this.font, "No unmodified Kuudra blocks recorded yet", x, y + 8, MUTED, true);
+            g.text(this.font, uiText("No unmodified Kuudra blocks recorded yet"), x, y + 8, MUTED, true);
             return;
         }
         g.enableScissor(x, y, x + w, y + h);
@@ -727,7 +748,7 @@ public final class BlockAppearanceScreen extends Screen {
             ItemStack icon = blockIcon(id);
             if (!icon.isEmpty()) g.item(icon, x + 4, yy + 2);
             String name = BlockCatalog.displayName(id);
-            g.text(this.font, fitText(name, w - 44), x + 26, yy + 6, TEXT, false);
+            g.text(this.font, uiText(fitText(name, w - 44)), x + 26, yy + 6, TEXT, false);
         }
         g.disableScissor();
         renderScrollBar(g, x + w - 2, y, h, blocks.size(), kuudraScroll);
@@ -740,8 +761,8 @@ public final class BlockAppearanceScreen extends Screen {
         for (PresetManager.Preset preset : presets) {
             int cardH = 48;
             roundedFrame(g, x, yy, w, cardH, 0xFF202127, PANEL_BORDER);
-            g.text(this.font, fitText(preset.name(), w - 90), x + 12, yy + 9, TEXT, true);
-            g.text(this.font, fitText(preset.description(), w - 96), x + 12, yy + 28, MUTED, false);
+            g.text(this.font, uiText(fitText(preset.name(), w - 90)), x + 12, yy + 9, TEXT, true);
+            g.text(this.font, uiText(fitText(preset.description(), w - 96)), x + 12, yy + 28, MUTED, false);
             int bx = x + w - 66;
             renderButton(g, mouseX, mouseY, bx, yy + 13, 54, 22, "Load", SOURCE_ACCENT, SOURCE_ACCENT, DARK_TEXT);
             yy += 56;
@@ -758,7 +779,7 @@ public final class BlockAppearanceScreen extends Screen {
         int y = savesListY(), h = savesListHeight();
         saveScroll = clampScroll(saveScroll, names.size(), h);
         if (names.isEmpty()) {
-            g.text(this.font, "No user saves yet", x, y + 8, MUTED, true);
+            g.text(this.font, uiText("No user saves yet"), x, y + 8, MUTED, true);
             return;
         }
         g.enableScissor(x, y, x + w, y + h);
@@ -768,7 +789,7 @@ public final class BlockAppearanceScreen extends Screen {
             if ((i & 1) == 1) g.fill(x, yy, x + w - 4, yy + ROW_H - 1, 0x10000000);
             if (inside(mouseX, mouseY, x, yy, w - 4, ROW_H)) g.fill(x, yy, x + w - 4, yy + ROW_H - 1, HOVER);
             int deleteX = x + w - 54, renameX = deleteX - 62, exportX = renameX - 60, loadX = exportX - 50;
-            g.text(this.font, fitText(name, loadX - x - 12), x + 6, yy + 6, TEXT, false);
+            g.text(this.font, uiText(fitText(name, loadX - x - 12)), x + 6, yy + 6, TEXT, false);
             renderMiniButton(g, mouseX, mouseY, loadX, yy + 1, 44, "Load", SOURCE_ACCENT);
             renderMiniButton(g, mouseX, mouseY, exportX, yy + 1, 54, "Export", APPEARANCE_ACCENT);
             renderMiniButton(g, mouseX, mouseY, renameX, yy + 1, 56, "Rename", PANEL_BORDER);
@@ -791,13 +812,13 @@ public final class BlockAppearanceScreen extends Screen {
         String label = listeningForKey ? "Press a key..." : "Open menu: " + key.getTranslatedKeyMessage().getString();
         renderButton(g, mouseX, mouseY, x, y, w, 24, label, PANEL, listeningForKey ? SOURCE_ACCENT : PANEL_BORDER, TEXT);
         renderButton(g, mouseX, mouseY, x, y + 34, w, 24, "Reset key to default", PANEL, PANEL_BORDER, TEXT);
-        g.text(this.font, "/kba also opens this menu", x, y + 70, MUTED, true);
-        if (listeningForKey) g.text(this.font, "Press any keyboard key. Esc cancels.", x, y + 88, SOURCE_ACCENT, true);
+        g.text(this.font, uiText("/kba also opens this menu"), x, y + 70, MUTED, true);
+        if (listeningForKey) g.text(this.font, uiText("Press any keyboard key. Esc cancels."), x, y + 88, SOURCE_ACCENT, true);
     }
 
     private void renderToast(GuiGraphicsExtractor g) {
         if (System.currentTimeMillis() >= toastUntil || toastMessage.isBlank()) return;
-        int w = this.font.width(toastMessage) + 20;
+        int w = this.font.width(uiText(toastMessage)) + 20;
         int x = windowX() + windowWidth() / 2 - w / 2;
         int y = bodyTop() + 8;
         roundedFrame(g, x, y, w, 22, 0xEE17301F, SUCCESS);
@@ -978,26 +999,26 @@ public final class BlockAppearanceScreen extends Screen {
         if (tab == Tab.EDITOR) {
             renderEditorForeground(graphics, mouseX, mouseY);
         } else if (tab == Tab.CHANGED) {
-            graphics.text(this.font, "CHANGED MAPPINGS  (" + BlockAppearanceConfig.rules().size() + ")",
+            graphics.text(this.font, uiText("CHANGED MAPPINGS  (" + BlockAppearanceConfig.rules().size() + ")"),
                     outer() + 12, bodyTop() + 14, TEXT, true);
             renderChangedList(graphics, mouseX, mouseY);
         } else if (tab == Tab.KUUDRA_BLOCKS) {
             String detail = KuudraDetector.isInKuudra()
                     ? "Blocks learned from the current Kuudra arena. Changed blocks are hidden."
                     : "Enter Kuudra once to populate this list.";
-            graphics.text(this.font, fitText(detail, usableWidth() - 166),
+            graphics.text(this.font, uiText(fitText(detail, usableWidth() - 166)),
                     outer() + 12, bodyTop() + 15, MUTED, false);
             int clearW = 128;
             renderButton(graphics, mouseX, mouseY, windowRight() - 16 - clearW - 12, bodyTop() + 10, clearW, 20, "Clear recorded list", PANEL, PANEL_BORDER, TEXT);
             renderKuudraList(graphics, mouseX, mouseY);
         } else if (tab == Tab.PRESETS) {
-            graphics.text(this.font, "BUILT-IN PRESETS", outer() + 12, bodyTop() + 14, TEXT, true);
+            graphics.text(this.font, uiText("BUILT-IN PRESETS"), outer() + 12, bodyTop() + 14, TEXT, true);
             renderPresets(graphics, mouseX, mouseY);
         } else if (tab == Tab.SAVES) {
-            graphics.text(this.font, "YOUR SAVES", outer() + 12, bodyTop() + 14, TEXT, true);
+            graphics.text(this.font, uiText("YOUR SAVES"), outer() + 12, bodyTop() + 14, TEXT, true);
             renderSaves(graphics, mouseX, mouseY);
         } else if (tab == Tab.CONFIG) {
-            graphics.text(this.font, "SETTINGS", outer() + 12, bodyTop() + 14, TEXT, true);
+            graphics.text(this.font, uiText("SETTINGS"), outer() + 12, bodyTop() + 14, TEXT, true);
             renderConfig(graphics, mouseX, mouseY);
         }
 
