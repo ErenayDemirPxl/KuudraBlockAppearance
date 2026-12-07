@@ -55,7 +55,23 @@ public final class BlockAppearanceScreen extends Screen {
     private static final int TAB_TOP = 88;
     private static final int TAB_STEP = 32;
     private static final int TAB_HEIGHT = 28;
-    private static final int[] ROUNDED_INSETS = {7, 5, 4, 3, 2, 2, 1, 1, 0};
+    private static final CornerCurve CURVE_9 = CornerCurve.create(9);
+    private static final CornerCurve CURVE_10 = CornerCurve.create(10);
+
+    // Precalculate the circle equation once at class loading, not every frame.
+    private record CornerCurve(int[] solid, int[] fringeAlpha) {
+        private static CornerCurve create(int r) {
+            int[] solid = new int[r];
+            int[] fringeAlpha = new int[r];
+            for (int row = 0; row < r; row++) {
+                double dy = r - row - 0.5;
+                double offset = r - Math.sqrt(r * r - dy * dy);
+                solid[row] = (int) Math.ceil(offset);
+                fringeAlpha[row] = (int) Math.round((solid[row] - offset) * 255);
+            }
+            return new CornerCurve(solid, fringeAlpha);
+        }
+    }
 
     private final Screen parent;
     private Tab tab = Tab.EDITOR;
@@ -433,16 +449,14 @@ public final class BlockAppearanceScreen extends Screen {
             return;
         }
         g.fill(x, y + r, x + w, y + h - r, color);
+        CornerCurve curve = r == 10 ? CURVE_10 : r == 9 ? CURVE_9 : CornerCurve.create(r);
         for (int row = 0; row < r; row++) {
-            double dy = r - row - 0.5;
-            double offset = r - Math.sqrt(r * r - dy * dy);
-            int inset = (int) Math.ceil(offset);
+            int inset = curve.solid()[row];
             // Solid horizontal interior; two subpixel edge cells with alpha coverage.
             g.fill(x + inset, y + row, x + w - inset, y + row + 1, color);
             g.fill(x + inset, y + h - row - 1, x + w - inset, y + h - row, color);
             if (inset > 0) {
-                double edgeCoverage = inset - offset;
-                int edge = alphaCoverage(color, edgeCoverage);
+                int edge = alphaCoverage(color, curve.fringeAlpha()[row]);
                 if ((edge >>> 24) != 0) {
                     g.fill(x + inset - 1, y + row, x + inset, y + row + 1, edge);
                     g.fill(x + w - inset, y + row, x + w - inset + 1, y + row + 1, edge);
@@ -453,8 +467,8 @@ public final class BlockAppearanceScreen extends Screen {
         }
     }
 
-    private static int alphaCoverage(int color, double coverage) {
-        int alpha = (int) Math.round((color >>> 24) * Math.max(0, Math.min(1, coverage)));
+    private static int alphaCoverage(int color, int coverage256) {
+        int alpha = ((color >>> 24) * coverage256 + 127) / 255;
         return (alpha << 24) | (color & 0x00FFFFFF);
     }
 
