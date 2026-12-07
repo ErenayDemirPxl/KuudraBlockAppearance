@@ -476,7 +476,7 @@ public final class BlockAppearanceScreen extends Screen {
         boolean hover = inside(mouseX, mouseY, x, y, w, h);
         roundedFill(g, x, y, w, h, hover ? lighten(fill) : fill);
         roundedOutline(g, x, y, w, h, border);
-        centeredShadow(g, label, x + w / 2, y + (h - 8) / 2, textColor);
+        centeredShadow(g, fitText(label, w - 10), x + w / 2, y + (h - 8) / 2, textColor);
     }
 
     private int lighten(int color) {
@@ -665,14 +665,16 @@ public final class BlockAppearanceScreen extends Screen {
             if (hover) g.fill(x, yy, x + w - 4, yy + ROW_H - 1, HOVER);
             ItemStack fromIcon = blockIcon(from), toIcon = blockIcon(to);
             if (!fromIcon.isEmpty()) g.item(fromIcon, x + 4, yy + 2);
-            int tx = x + 26;
-            g.text(this.font, from, tx, yy + 5, TEXT, false);
-            int arrowX = Math.min(x + w / 2 - 16, tx + this.font.width(from) + 12);
-            g.text(this.font, "→", arrowX, yy + 6, MUTED, true);
-            int targetX = arrowX + 20;
-            if (!toIcon.isEmpty()) g.item(toIcon, targetX, yy + 2);
-            g.text(this.font, to, targetX + 22, yy + 5, TEXT, false);
             int removeW = 58, removeX = x + w - removeW - 6;
+            int columnWidth = (removeX - x - 40) / 2;
+            g.text(this.font, fitText(BlockCatalog.displayName(from), columnWidth - 24),
+                    x + 26, yy + 6, TEXT, false);
+            int arrowX = x + 24 + columnWidth;
+            g.text(this.font, ">", arrowX, yy + 6, MUTED, false);
+            int targetX = arrowX + 14;
+            if (!toIcon.isEmpty()) g.item(toIcon, targetX, yy + 2);
+            g.text(this.font, fitText(BlockCatalog.displayName(to), removeX - targetX - 30),
+                    targetX + 22, yy + 6, TEXT, false);
             renderButton(g, mouseX, mouseY, removeX, yy + 1, removeW, 18, "Remove", PANEL, DANGER, TEXT);
         }
         g.disableScissor();
@@ -695,9 +697,8 @@ public final class BlockAppearanceScreen extends Screen {
             if (hover) g.fill(x, yy, x + w - 4, yy + ROW_H - 1, HOVER);
             ItemStack icon = blockIcon(id);
             if (!icon.isEmpty()) g.item(icon, x + 4, yy + 2);
-            g.text(this.font, BlockCatalog.displayName(id), x + 26, yy + 5, TEXT, false);
-            int idW = this.font.width(id);
-            g.text(this.font, id, x + w - idW - 12, yy + 6, MUTED, true);
+            String name = BlockCatalog.displayName(id);
+            g.text(this.font, fitText(name, w - 44), x + 26, yy + 6, TEXT, false);
         }
         g.disableScissor();
         renderScrollBar(g, x + w - 2, y, h, blocks.size(), kuudraScroll);
@@ -709,10 +710,10 @@ public final class BlockAppearanceScreen extends Screen {
         int yy = y;
         for (PresetManager.Preset preset : presets) {
             int cardH = 48;
-            g.fill(x, yy, x + w, yy + cardH, 0x44110E14);
-            outline(g, x, yy, w, cardH, PANEL_BORDER);
-            g.text(this.font, preset.name(), x + 10, yy + 8, TEXT, true);
-            g.text(this.font, preset.description(), x + 10, yy + 25, MUTED, true);
+            roundedFill(g, x, yy, w, cardH, 0xFF202127);
+            roundedOutline(g, x, yy, w, cardH, PANEL_BORDER);
+            g.text(this.font, fitText(preset.name(), w - 90), x + 12, yy + 9, TEXT, true);
+            g.text(this.font, fitText(preset.description(), w - 90), x + 12, yy + 28, MUTED, false);
             int bx = x + w - 66;
             renderButton(g, mouseX, mouseY, bx, yy + 13, 54, 22, "Load", SOURCE_ACCENT, SOURCE_ACCENT, DARK_TEXT);
             yy += 56;
@@ -721,9 +722,9 @@ public final class BlockAppearanceScreen extends Screen {
 
     private void renderSaves(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int x = outer() + 12, w = usableWidth() - 24;
-        int saveButtonX = x + Math.min(272, Math.max(112, w - 246));
-        renderButton(g, mouseX, mouseY, saveButtonX, bodyTop() + 33, 108, 22, "Save current", SOURCE_ACCENT, SOURCE_ACCENT, DARK_TEXT);
-        renderButton(g, mouseX, mouseY, saveButtonX + 116, bodyTop() + 33, 104, 22, "Import JSONs", PANEL, APPEARANCE_ACCENT, TEXT);
+        int saveButtonX = savesButtonX();
+        renderButton(g, mouseX, mouseY, saveButtonX, bodyTop() + 36, 108, 22, "Save current", SOURCE_ACCENT, SOURCE_ACCENT, DARK_TEXT);
+        renderButton(g, mouseX, mouseY, saveButtonX + 116, bodyTop() + 36, 104, 22, "Import JSONs", PANEL, APPEARANCE_ACCENT, TEXT);
 
         List<String> names = saveNames;
         int y = savesListY(), h = savesListHeight();
@@ -737,8 +738,8 @@ public final class BlockAppearanceScreen extends Screen {
         for (int i = first; i < names.size() && yy < y + h; i++, yy += ROW_H) {
             String name = names.get(i);
             if (inside(mouseX, mouseY, x, yy, w - 4, ROW_H)) g.fill(x, yy, x + w - 4, yy + ROW_H - 1, HOVER);
-            g.text(this.font, name, x + 6, yy + 5, TEXT, false);
             int deleteX = x + w - 54, renameX = deleteX - 62, exportX = renameX - 60, loadX = exportX - 50;
+            g.text(this.font, fitText(name, loadX - x - 12), x + 6, yy + 6, TEXT, false);
             renderMiniButton(g, mouseX, mouseY, loadX, yy + 1, 44, "Load", SOURCE_ACCENT);
             renderMiniButton(g, mouseX, mouseY, exportX, yy + 1, 54, "Export", APPEARANCE_ACCENT);
             renderMiniButton(g, mouseX, mouseY, renameX, yy + 1, 56, "Rename", PANEL_BORDER);
@@ -751,7 +752,7 @@ public final class BlockAppearanceScreen extends Screen {
     private void renderMiniButton(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int w, String text, int border) {
         roundedFill(g, x, y, w, 18, PANEL);
         roundedOutline(g, x, y, w, 18, border);
-        centeredShadow(g, text, x + w / 2, y + 5, TEXT);
+        centeredShadow(g, fitText(text, w - 8), x + w / 2, y + 5, TEXT);
     }
 
     private void renderConfig(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -881,9 +882,9 @@ public final class BlockAppearanceScreen extends Screen {
                 }
             } else if (tab == Tab.SAVES) {
                 int x = outer() + 12, w = usableWidth() - 24;
-                int saveButtonX = x + Math.min(272, Math.max(112, w - 246));
-                if (inside(mx, my, saveButtonX, bodyTop() + 33, 108, 22)) { saveCurrent(); return true; }
-                if (inside(mx, my, saveButtonX + 116, bodyTop() + 33, 104, 22)) { importSaves(); return true; }
+                int saveButtonX = savesButtonX();
+                if (inside(mx, my, saveButtonX, bodyTop() + 36, 108, 22)) { saveCurrent(); return true; }
+                if (inside(mx, my, saveButtonX + 116, bodyTop() + 36, 104, 22)) { importSaves(); return true; }
 
                 List<String> names = saveNames;
                 int y = savesListY(), h = savesListHeight();
@@ -950,26 +951,26 @@ public final class BlockAppearanceScreen extends Screen {
         if (tab == Tab.EDITOR) {
             renderEditorForeground(graphics, mouseX, mouseY);
         } else if (tab == Tab.CHANGED) {
-            graphics.text(this.font, "Changed mappings (" + BlockAppearanceConfig.rules().size() + ")", outer() + 12, bodyTop() + 14, TEXT, true);
-            graphics.text(this.font, "Click a mapping to edit it.", outer() + 160, bodyTop() + 14, MUTED, true);
+            graphics.text(this.font, "CHANGED MAPPINGS  (" + BlockAppearanceConfig.rules().size() + ")",
+                    outer() + 12, bodyTop() + 14, TEXT, true);
             renderChangedList(graphics, mouseX, mouseY);
         } else if (tab == Tab.KUUDRA_BLOCKS) {
             String detail = KuudraDetector.isInKuudra()
                     ? "Blocks learned from the current Kuudra arena. Changed blocks are hidden."
                     : "Enter Kuudra once to populate this list.";
-            graphics.text(this.font, detail, outer() + 12, bodyTop() + 14, MUTED, true);
+            graphics.text(this.font, fitText(detail, usableWidth() - 166),
+                    outer() + 12, bodyTop() + 15, MUTED, false);
             int clearW = 128;
             renderButton(graphics, mouseX, mouseY, windowRight() - 16 - clearW - 12, bodyTop() + 10, clearW, 20, "Clear recorded list", PANEL, PANEL_BORDER, TEXT);
             renderKuudraList(graphics, mouseX, mouseY);
         } else if (tab == Tab.PRESETS) {
-            graphics.text(this.font, "Built-in presets", outer() + 12, bodyTop() + 14, TEXT, true);
-            graphics.text(this.font, "Loading a preset copies it into your editable mappings.", outer() + 116, bodyTop() + 14, MUTED, true);
+            graphics.text(this.font, "BUILT-IN PRESETS", outer() + 12, bodyTop() + 14, TEXT, true);
             renderPresets(graphics, mouseX, mouseY);
         } else if (tab == Tab.SAVES) {
-            graphics.text(this.font, "User saves", outer() + 12, bodyTop() + 14, TEXT, true);
+            graphics.text(this.font, "YOUR SAVES", outer() + 12, bodyTop() + 14, TEXT, true);
             renderSaves(graphics, mouseX, mouseY);
         } else if (tab == Tab.CONFIG) {
-            graphics.text(this.font, "Config", outer() + 12, bodyTop() + 14, TEXT, true);
+            graphics.text(this.font, "SETTINGS", outer() + 12, bodyTop() + 14, TEXT, true);
             renderConfig(graphics, mouseX, mouseY);
         }
 
