@@ -46,3 +46,46 @@ java {
     toolchain.languageVersion = JavaLanguageVersion.of(25)
     withSourcesJar()
 }
+
+
+// Build the compact KBA UI glyph atlas once during compilation. This avoids
+// shipping an external font library or generating glyphs while Minecraft runs.
+// Java's logical SansSerif font resolves to a platform-installed sans-serif.
+def generatedKbaAssets = layout.buildDirectory.dir('generated/kba-ui-assets')
+def generateKbaUiFont = tasks.register('generateKbaUiFont') {
+    outputs.dir(generatedKbaAssets)
+    doLast {
+        def directory = generatedKbaAssets.get().asFile
+        def target = new File(directory, 'assets/kuudraappearance/textures/font/kba_ui.png')
+        target.parentFile.mkdirs()
+        final int cellW = 28, cellH = 32, columns = 16, rows = 5
+        final String alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .:/_-()!?,+[]'
+        def bitmap = new java.awt.image.BufferedImage(
+                cellW * columns, cellH * rows, java.awt.image.BufferedImage.TYPE_INT_ARGB)
+        def graphics = bitmap.createGraphics()
+        try {
+            graphics.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
+                    java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+            graphics.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
+                    java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON)
+            graphics.setFont(new java.awt.Font('SansSerif', java.awt.Font.PLAIN, 27))
+            graphics.setColor(new java.awt.Color(245, 245, 247))
+            def metrics = graphics.getFontMetrics()
+            alphabet.eachWithIndex { glyph, index ->
+                int col = index % columns
+                int row = (int) (index / columns)
+                String letter = glyph.toString()
+                int x = col * cellW + (cellW - metrics.stringWidth(letter)) / 2
+                int y = row * cellH + 25
+                graphics.drawString(letter, x, y)
+            }
+        } finally {
+            graphics.dispose()
+        }
+        javax.imageio.ImageIO.write(bitmap, 'png', target)
+    }
+}
+sourceSets.client.resources.srcDir(generatedKbaAssets)
+tasks.named('processClientResources') {
+    dependsOn(generateKbaUiFont)
+}
