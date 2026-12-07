@@ -155,21 +155,24 @@ public final class BlockAppearanceScreen extends Screen {
         int rightX = editorRightX();
         int rightW = editorRightWidth();
 
-        search = new EditBox(this.font, leftX + 12, bodyTop() + 32, leftW - 24, 20, Component.literal("Search blocks"));
+        search = new EditBox(this.font, leftX + 20, bodyTop() + 32, leftW - 40, 20, Component.literal("Search blocks"));
+        search.setBordered(false);
         search.setMaxLength(128);
         search.setHint(Component.literal("Search blocks..."));
         search.setValue(searchText);
         search.setResponder(v -> { searchText = v; editorScroll = 0; });
         addRenderableWidget(search);
 
-        source = new EditBox(this.font, rightX + 12, bodyTop() + 36, rightW - 24, 20, Component.literal("Source block"));
+        source = new EditBox(this.font, rightX + 20, bodyTop() + 36, rightW - 40, 20, Component.literal("Source block"));
+        source.setBordered(false);
         source.setMaxLength(128);
         source.setHint(Component.literal("minecraft:cyan_terracotta"));
         source.setValue(editorSourceText);
         source.setResponder(v -> editorSourceText = v);
         addRenderableWidget(source);
 
-        replacement = new EditBox(this.font, rightX + 12, bodyTop() + 88, rightW - 24, 20, Component.literal("Appearance"));
+        replacement = new EditBox(this.font, rightX + 20, bodyTop() + 88, rightW - 40, 20, Component.literal("Appearance"));
+        replacement.setBordered(false);
         replacement.setMaxLength(128);
         replacement.setHint(Component.literal("minecraft:moss_block"));
         replacement.setValue(editorReplacementText);
@@ -219,7 +222,8 @@ public final class BlockAppearanceScreen extends Screen {
     private void buildSaves() {
         int panelX = outer();
         int panelW = usableWidth();
-        saveName = new EditBox(this.font, panelX + 12, bodyTop() + 36, Math.max(90, savesButtonX() - panelX - 24), 22, Component.literal("Save name"));
+        saveName = new EditBox(this.font, panelX + 20, bodyTop() + 36, Math.max(74, savesButtonX() - panelX - 40), 22, Component.literal("Save name"));
+        saveName.setBordered(false);
         saveName.setMaxLength(96);
         saveName.setHint(Component.literal("My Kuudra setup"));
         saveName.setValue(saveNameText);
@@ -515,7 +519,7 @@ public final class BlockAppearanceScreen extends Screen {
             if (active) g.fill(x + 2, y + 7, x + 5, y + TAB_HEIGHT - 7, SOURCE_ACCENT);
             g.text(this.font, TAB_LABELS[i], x + 16, y + 10, active ? TEXT : MUTED, false);
         }
-        g.text(this.font, "v26.2", wx + 22, windowBottom() - 29, MUTED, false);
+        // Keep sidebar footer clear to preserve the compact layout.
     }
 
     private Tab tabAt(double mx, double my) {
@@ -552,9 +556,11 @@ public final class BlockAppearanceScreen extends Screen {
     private void renderEditorBackground(GuiGraphicsExtractor g) {
         panel(g, outer(), bodyTop(), editorLeftWidth(), bodyHeight());
         panel(g, editorRightX(), bodyTop(), editorRightWidth(), bodyHeight());
-        // Soft framed input wells align with the corresponding vanilla text fields.
-        roundedFrame(g, editorRightX() + 10, bodyTop() + 34, editorRightWidth() - 20, 24, 0xFF252028, SOURCE_ACCENT);
-        roundedFrame(g, editorRightX() + 10, bodyTop() + 86, editorRightWidth() - 20, 24, 0xFF252028, APPEARANCE_ACCENT);
+        roundedFrame(g, outer() + 12, bodyTop() + 30,
+                editorLeftWidth() - 24, 24, 0xFF131519, PANEL_BORDER);
+        // Framed text fields use transparent EditBoxes so only their rounded wells show.
+        roundedFrame(g, editorRightX() + 12, bodyTop() + 34, editorRightWidth() - 24, 24, 0xFF131519, SOURCE_ACCENT);
+        roundedFrame(g, editorRightX() + 12, bodyTop() + 86, editorRightWidth() - 24, 24, 0xFF131519, APPEARANCE_ACCENT);
     }
 
     private void renderEditorForeground(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -653,6 +659,11 @@ public final class BlockAppearanceScreen extends Screen {
 
     private void renderGenericPanel(GuiGraphicsExtractor g) {
         panel(g, outer(), bodyTop(), usableWidth(), bodyHeight());
+        if (tab == Tab.SAVES) {
+            roundedFrame(g, outer() + 12, bodyTop() + 34,
+                    Math.max(90, savesButtonX() - outer() - 24), 26,
+                    0xFF131519, PANEL_BORDER);
+        }
     }
 
     private void renderChangedList(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -665,18 +676,19 @@ public final class BlockAppearanceScreen extends Screen {
             var entry = rules.get(i);
             String from = entry.getKey(), to = entry.getValue().replacement();
             boolean hover = inside(mouseX, mouseY, x, yy, w - 4, ROW_H);
+            if ((i & 1) == 1) g.fill(x, yy, x + w - 4, yy + ROW_H - 1, 0x10000000);
             if (hover) g.fill(x, yy, x + w - 4, yy + ROW_H - 1, HOVER);
             ItemStack fromIcon = blockIcon(from), toIcon = blockIcon(to);
             if (!fromIcon.isEmpty()) g.item(fromIcon, x + 4, yy + 2);
             int removeW = 58, removeX = x + w - removeW - 6;
             int columnWidth = (removeX - x - 40) / 2;
-            g.text(this.font, fitText(BlockCatalog.displayName(from), columnWidth - 24),
+            g.text(this.font, fitText(from, columnWidth - 24),
                     x + 26, yy + 6, TEXT, false);
             int arrowX = x + 24 + columnWidth;
             g.text(this.font, ">", arrowX, yy + 6, MUTED, false);
             int targetX = arrowX + 14;
             if (!toIcon.isEmpty()) g.item(toIcon, targetX, yy + 2);
-            g.text(this.font, fitText(BlockCatalog.displayName(to), removeX - targetX - 30),
+            g.text(this.font, fitText(to, removeX - targetX - 30),
                     targetX + 22, yy + 6, TEXT, false);
             renderButton(g, mouseX, mouseY, removeX, yy + 1, removeW, 18, "Remove", PANEL, DANGER, TEXT);
         }
@@ -715,7 +727,7 @@ public final class BlockAppearanceScreen extends Screen {
             int cardH = 48;
             roundedFrame(g, x, yy, w, cardH, 0xFF202127, PANEL_BORDER);
             g.text(this.font, fitText(preset.name(), w - 90), x + 12, yy + 9, TEXT, true);
-            g.text(this.font, fitText(preset.description(), w - 90), x + 12, yy + 28, MUTED, false);
+            g.text(this.font, fitText(preset.description(), w - 96), x + 12, yy + 28, MUTED, false);
             int bx = x + w - 66;
             renderButton(g, mouseX, mouseY, bx, yy + 13, 54, 22, "Load", SOURCE_ACCENT, SOURCE_ACCENT, DARK_TEXT);
             yy += 56;
@@ -739,6 +751,7 @@ public final class BlockAppearanceScreen extends Screen {
         int first = firstVisibleRow(saveScroll), yy = y + rowYOffset(saveScroll);
         for (int i = first; i < names.size() && yy < y + h; i++, yy += ROW_H) {
             String name = names.get(i);
+            if ((i & 1) == 1) g.fill(x, yy, x + w - 4, yy + ROW_H - 1, 0x10000000);
             if (inside(mouseX, mouseY, x, yy, w - 4, ROW_H)) g.fill(x, yy, x + w - 4, yy + ROW_H - 1, HOVER);
             int deleteX = x + w - 54, renameX = deleteX - 62, exportX = renameX - 60, loadX = exportX - 50;
             g.text(this.font, fitText(name, loadX - x - 12), x + 6, yy + 6, TEXT, false);
