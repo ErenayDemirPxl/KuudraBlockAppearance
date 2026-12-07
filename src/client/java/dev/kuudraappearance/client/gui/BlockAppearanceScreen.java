@@ -750,7 +750,7 @@ public final class BlockAppearanceScreen extends Screen {
             kuudraScroll = clampScroll(kuudraScroll + amount, availableKuudraBlocks().size(), genericListHeight());
             return true;
         } else if (tab == Tab.SAVES) {
-            saveScroll = clampScroll(saveScroll + amount, SaveManager.names().size(), savesListHeight());
+            saveScroll = clampScroll(saveScroll + amount, saveNames.size(), savesListHeight());
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
