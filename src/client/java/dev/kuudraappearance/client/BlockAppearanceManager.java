@@ -21,10 +21,12 @@ public final class BlockAppearanceManager {
     private BlockAppearanceManager() {}
 
     public static BlockState replacementFor(BlockState original) {
+        // This is invoked on the model lookup hot path. Skip registry work
+        // entirely outside Kuudra, while still observing every block inside it.
+        if (!KuudraDetector.isInKuudra()) return original;
         String sourceId = sourceId(original);
         if (sourceId == null) return original;
         observeIfNeeded(sourceId, original);
-        if (!KuudraDetector.isInKuudra()) return original;
 
         BlockAppearanceConfig.Rule rule = BlockAppearanceConfig.get(sourceId);
         if (rule == null || rule.replacement() == null || rule.replacement().isBlank()) return original;
@@ -62,7 +64,7 @@ public final class BlockAppearanceManager {
     }
 
     private static void observeIfNeeded(String sourceId, BlockState original) {
-        if (KuudraDetector.isInKuudra() && BlockCatalog.isEligible(sourceId, original)) OBSERVED_KUUDRA_BLOCKS.add(sourceId);
+        if (BlockCatalog.isEligible(sourceId, original)) OBSERVED_KUUDRA_BLOCKS.add(sourceId);
     }
 
     public static List<String> observedKuudraBlocks() {
