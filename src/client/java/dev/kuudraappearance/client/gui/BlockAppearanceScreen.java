@@ -415,50 +415,53 @@ public final class BlockAppearanceScreen extends Screen {
     private int savesListY() { return bodyTop() + 74; }
     private int savesListHeight() { return Math.max(50, bodyBottom() - savesListY() - 12); }
 
-    // Inset scanlines create rounded corners using vanilla fill primitives.
-    // The radius table is static: no arrays or textures are allocated during drawing.
+    // Pixel-coverage rounded rectangles. The curved boundary gets fractional
+    // alpha, rather than a stack of opaque pixel-step rectangles.
     private void roundedFill(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
-        int radius = ROUNDED_INSETS.length;
-        if (w < radius * 2 || h < radius * 2) {
+        roundedFill(g, x, y, w, h, 10, color);
+    }
+
+    private void roundedFill(GuiGraphicsExtractor g, int x, int y, int w, int h, int radius, int color) {
+        if (w <= 0 || h <= 0) return;
+        int r = Math.min(radius, Math.min(w, h) / 2);
+        if (r <= 1) {
             g.fill(x, y, x + w, y + h, color);
             return;
         }
-        for (int i = 0; i < radius; i++) {
-            int inset = ROUNDED_INSETS[i];
-            g.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
-            g.fill(x + inset, y + h - i - 1, x + w - inset, y + h - i, color);
-        }
-        g.fill(x, y + radius, x + w, y + h - radius, color);
-    }
-
-    private void roundedOutline(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
-        int radius = ROUNDED_INSETS.length;
-        if (w < radius * 2 || h < radius * 2) {
-            outline(g, x, y, w, h, color);
-            return;
-        }
-        for (int i = 0; i < radius; i++) {
-            int inset = ROUNDED_INSETS[i];
-            int prev = i == 0 ? inset : ROUNDED_INSETS[i - 1];
-            int next = i == radius - 1 ? 0 : ROUNDED_INSETS[i + 1];
-            int thickness = Math.max(1, prev - inset);
-            if (i == 0) {
-                g.fill(x + inset, y, x + w - inset, y + 1, color);
-                g.fill(x + inset, y + h - 1, x + w - inset, y + h, color);
-            } else {
-                g.fill(x + inset, y + i, x + inset + thickness, y + i + 1, color);
-                g.fill(x + w - inset - thickness, y + i, x + w - inset, y + i + 1, color);
-                g.fill(x + inset, y + h - i - 1, x + inset + thickness, y + h - i, color);
-                g.fill(x + w - inset - thickness, y + h - i - 1, x + w - inset, y + h - i, color);
+        g.fill(x, y + r, x + w, y + h - r, color);
+        for (int row = 0; row < r; row++) {
+            double dy = r - row - 0.5;
+            double offset = r - Math.sqrt(r * r - dy * dy);
+            int inset = (int) Math.ceil(offset);
+            // Solid horizontal interior; two subpixel edge cells with alpha coverage.
+            g.fill(x + inset, y + row, x + w - inset, y + row + 1, color);
+            g.fill(x + inset, y + h - row - 1, x + w - inset, y + h - row, color);
+            if (inset > 0) {
+                double edgeCoverage = inset - offset;
+                int edge = alphaCoverage(color, edgeCoverage);
+                if ((edge >>> 24) != 0) {
+                    g.fill(x + inset - 1, y + row, x + inset, y + row + 1, edge);
+                    g.fill(x + w - inset, y + row, x + w - inset + 1, y + row + 1, edge);
+                    g.fill(x + inset - 1, y + h - row - 1, x + inset, y + h - row, edge);
+                    g.fill(x + w - inset, y + h - row - 1, x + w - inset + 1, y + h - row, edge);
+                }
             }
         }
-        g.fill(x, y + radius, x + 1, y + h - radius, color);
-        g.fill(x + w - 1, y + radius, x + w, y + h - radius, color);
+    }
+
+    private static int alphaCoverage(int color, double coverage) {
+        int alpha = (int) Math.round((color >>> 24) * Math.max(0, Math.min(1, coverage)));
+        return (alpha << 24) | (color & 0x00FFFFFF);
+    }
+
+    // Border and fill use concentric anti-aliased curves (10px / 9px radius).
+    private void roundedFrame(GuiGraphicsExtractor g, int x, int y, int w, int h, int fill, int border) {
+        roundedFill(g, x, y, w, h, 10, border);
+        roundedFill(g, x + 1, y + 1, w - 2, h - 2, 9, fill);
     }
 
     private void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
-        roundedFill(g, x, y, w, h, PANEL);
-        roundedOutline(g, x, y, w, h, PANEL_BORDER);
+        roundedFrame(g, x, y, w, h, PANEL, PANEL_BORDER);
     }
 
     private void outline(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
@@ -474,8 +477,7 @@ public final class BlockAppearanceScreen extends Screen {
 
     private void renderButton(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int w, int h, String label, int fill, int border, int textColor) {
         boolean hover = inside(mouseX, mouseY, x, y, w, h);
-        roundedFill(g, x, y, w, h, hover ? lighten(fill) : fill);
-        roundedOutline(g, x, y, w, h, border);
+        roundedFrame(g, x, y, w, h, hover ? lighten(fill) : fill, border);
         centeredShadow(g, fitText(label, w - 10), x + w / 2, y + (h - 8) / 2, textColor);
     }
 
@@ -491,8 +493,7 @@ public final class BlockAppearanceScreen extends Screen {
 
     private void renderHeaderAndTabs(GuiGraphicsExtractor g, int mouseX, int mouseY) {
         int wx = windowX(), wy = windowY(), ww = windowWidth(), wh = windowHeight();
-        roundedFill(g, wx, wy, ww, wh, BG);
-        roundedOutline(g, wx, wy, ww, wh, PANEL_BORDER);
+        roundedFrame(g, wx, wy, ww, wh, BG, PANEL_BORDER);
 
         // Separate, rounded navigation rail. Both title lines fit its available width.
         roundedFill(g, wx + 9, wy + 9, SIDE_WIDTH - 9, wh - 18, PANEL);
@@ -552,10 +553,8 @@ public final class BlockAppearanceScreen extends Screen {
         panel(g, outer(), bodyTop(), editorLeftWidth(), bodyHeight());
         panel(g, editorRightX(), bodyTop(), editorRightWidth(), bodyHeight());
         // Soft framed input wells align with the corresponding vanilla text fields.
-        roundedFill(g, editorRightX() + 10, bodyTop() + 34, editorRightWidth() - 20, 24, 0xFF252028);
-        roundedOutline(g, editorRightX() + 10, bodyTop() + 34, editorRightWidth() - 20, 24, SOURCE_ACCENT);
-        roundedFill(g, editorRightX() + 10, bodyTop() + 86, editorRightWidth() - 20, 24, 0xFF252028);
-        roundedOutline(g, editorRightX() + 10, bodyTop() + 86, editorRightWidth() - 20, 24, APPEARANCE_ACCENT);
+        roundedFrame(g, editorRightX() + 10, bodyTop() + 34, editorRightWidth() - 20, 24, 0xFF252028, SOURCE_ACCENT);
+        roundedFrame(g, editorRightX() + 10, bodyTop() + 86, editorRightWidth() - 20, 24, 0xFF252028, APPEARANCE_ACCENT);
     }
 
     private void renderEditorForeground(GuiGraphicsExtractor g, int mouseX, int mouseY) {
@@ -576,8 +575,7 @@ public final class BlockAppearanceScreen extends Screen {
 
         int previewY = editorPreviewY();
         int previewH = editorPreviewHeight();
-        roundedFill(g, rightX + 12, previewY, rightW - 24, previewH, 0xFF121318);
-        roundedOutline(g, rightX + 12, previewY, rightW - 24, previewH, PANEL_BORDER);
+        roundedFrame(g, rightX + 12, previewY, rightW - 24, previewH, 0xFF121318, PANEL_BORDER);
         g.text(this.font, "LIVE PREVIEW", rightX + 22, previewY + 9, MUTED, false);
 
         String from = source == null ? editorSourceText : source.getValue();
@@ -602,8 +600,7 @@ public final class BlockAppearanceScreen extends Screen {
     }
 
     private void renderToggle(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int w, String label, boolean active, int accent) {
-        roundedFill(g, x, y, w, 22, active ? 0xFF32232A : 0xFF23252B);
-        roundedOutline(g, x, y, w, 22, active ? accent : PANEL_BORDER);
+        roundedFrame(g, x, y, w, 22, active ? 0xFF32232A : 0xFF23252B, active ? accent : PANEL_BORDER);
         centeredShadow(g, label, x + w / 2, y + 6, active ? TEXT : MUTED);
     }
 
@@ -716,8 +713,7 @@ public final class BlockAppearanceScreen extends Screen {
         int yy = y;
         for (PresetManager.Preset preset : presets) {
             int cardH = 48;
-            roundedFill(g, x, yy, w, cardH, 0xFF202127);
-            roundedOutline(g, x, yy, w, cardH, PANEL_BORDER);
+            roundedFrame(g, x, yy, w, cardH, 0xFF202127, PANEL_BORDER);
             g.text(this.font, fitText(preset.name(), w - 90), x + 12, yy + 9, TEXT, true);
             g.text(this.font, fitText(preset.description(), w - 90), x + 12, yy + 28, MUTED, false);
             int bx = x + w - 66;
@@ -756,8 +752,7 @@ public final class BlockAppearanceScreen extends Screen {
     }
 
     private void renderMiniButton(GuiGraphicsExtractor g, int mouseX, int mouseY, int x, int y, int w, String text, int border) {
-        roundedFill(g, x, y, w, 18, PANEL);
-        roundedOutline(g, x, y, w, 18, border);
+        roundedFrame(g, x, y, w, 18, PANEL, border);
         centeredShadow(g, fitText(text, w - 8), x + w / 2, y + 5, TEXT);
     }
 
@@ -778,8 +773,7 @@ public final class BlockAppearanceScreen extends Screen {
         int w = this.font.width(toastMessage) + 20;
         int x = windowX() + windowWidth() / 2 - w / 2;
         int y = bodyTop() + 8;
-        roundedFill(g, x, y, w, 22, 0xEE17301F);
-        roundedOutline(g, x, y, w, 22, SUCCESS);
+        roundedFrame(g, x, y, w, 22, 0xEE17301F, SUCCESS);
         centeredShadow(g, toastMessage, windowX() + windowWidth() / 2, y + 7, SUCCESS);
     }
 
